@@ -4099,8 +4099,8 @@ export default function App() {
 
         {step === 1 && (
           <div className="bg-white rounded-xl border border-stone-200 p-6 md:p-8 shadow-sm">
-            <h2 className="text-lg font-semibold text-blue-950 mb-1">Nom de l'entreprise</h2>
-            <p className="text-sm text-stone-500 mb-6">Saisissez le nom au clavier ou utilisez le micro</p>
+            <h2 className="text-lg font-semibold text-blue-950 mb-1">Nom ou SIREN de l'entreprise</h2>
+            <p className="text-sm text-stone-500 mb-6">Saisissez le nom ou le SIREN au clavier ou utilisez le micro</p>
             <div className="relative">
               <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && goToStep2()} placeholder="Ex : LOGIS METROPOLE" className="w-full px-4 py-4 pr-14 border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 text-blue-950 text-lg" autoFocus />
               {speechSupported && (
