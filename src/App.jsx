@@ -1807,6 +1807,8 @@ export default function App() {
   const [speechSupported, setSpeechSupported] = useState(true);
   const [pappersResults, setPappersResults] = useState([]);
   const [selectedCompany, setSelectedCompany] = useState(null);
+  // Étape 2 : une fois la société choisie, les autres se replient (comme dans VITIS) — demande JFD du 03/12/2026.
+  const [autresSocietesOuvertes, setAutresSocietesOuvertes] = useState(false);
   const [pappersLoading, setPappersLoading] = useState(false);
   const [pappersError, setPappersError] = useState(null);
   const [parcellesLoading, setParcellesLoading] = useState(false);
@@ -2429,7 +2431,7 @@ export default function App() {
 
   const goToStep1 = () => setStep(1);
   const goToStep2 = () => { if (companyName.trim().length < 2) return; setStep(2); searchSiren(); };
-  const selectCompany = (c) => setSelectedCompany(c);
+  const selectCompany = (c) => { setSelectedCompany(c); setAutresSocietesOuvertes(false); };
   const confirmCompany = () => {
     if (!selectedCompany) return;
     setStep(3);
@@ -4129,7 +4131,9 @@ export default function App() {
               <>
                 <div className="mb-4 text-sm text-stone-600"><CheckCircle2 className="w-4 h-4 text-blue-950 inline" /> {pappersResults.length} entreprises trouvées</div>
                 <div className="space-y-3">
-                  {pappersResults.map((c) => {
+                  {(selectedCompany && !autresSocietesOuvertes && pappersResults.some((x) => x.siren === selectedCompany.siren)
+                    ? pappersResults.filter((x) => x.siren === selectedCompany.siren)
+                    : pappersResults).map((c) => {
                     const sel = selectedCompany?.siren === c.siren;
                     return (
                       <button key={c.siren} onClick={() => selectCompany(c)} className={`w-full text-left p-4 rounded-lg border-2 ${sel ? 'border-blue-950 bg-blue-50' : 'border-stone-200 hover:border-blue-900'}`}>
@@ -4155,6 +4159,15 @@ export default function App() {
                     );
                   })}
                 </div>
+                {selectedCompany && pappersResults.length > 1 && pappersResults.some((x) => x.siren === selectedCompany.siren) && (
+                  <button onClick={() => setAutresSocietesOuvertes((v) => !v)}
+                    className="mt-3 flex items-center gap-2 px-3 py-2 text-sm text-blue-950 rounded-lg border border-stone-300 hover:bg-stone-100">
+                    <ChevronRight className={`w-5 h-5 transition-transform ${autresSocietesOuvertes ? '-rotate-90' : 'rotate-90'}`} />
+                    {autresSocietesOuvertes
+                      ? 'Replier les autres sociétés'
+                      : `Afficher les ${pappersResults.length - 1} autre${pappersResults.length - 1 > 1 ? 's' : ''} société${pappersResults.length - 1 > 1 ? 's' : ''}`}
+                  </button>
+                )}
               </>
             )}
             <div className="flex justify-between mt-8">
