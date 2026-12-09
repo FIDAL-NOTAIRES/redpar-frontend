@@ -1800,6 +1800,83 @@ function ParcellesMap({ parcelles, locaux = [], contours = null, companyName }) 
   );
 }
 
+// ------------------------------------------------------------------------
+// BÉNÉFICIAIRES EFFECTIFS (09/12/2026, arbitrage JFD : relais unique dans VITIS, connexion CARNET pour REDPAR)
+// REDPAR reste sans connexion ; SEUL ce bloc l'exige. La connexion passe par PLATEFORME (connexion unique), qui renvoie ici
+// avec « #acces=<jeton> » ; le jeton est gardé sur le poste (dix heures). VITIS demande à CARNET si la personne a accès à
+// REDPAR avant de lire le registre. Données d'accès réservé : rien dans l'export Excel ni dans le PDF.
+// ------------------------------------------------------------------------
+const RBE_RELAIS = 'https://vitis-pi.vercel.app/api/rne?be=';
+const RBE_CLE = 'redpar.acces';
+const RBE_PLATEFORME = 'https://phare-ashy.vercel.app/';
+(function lireJetonRetour() {
+  try {
+    const m = /[#&]acces=([^&]+)/.exec(window.location.hash || '');
+    if (!m) return;
+    localStorage.setItem(RBE_CLE, JSON.stringify({ jeton: decodeURIComponent(m[1]), le: Date.now() }));
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);   // le jeton ne reste pas dans l'adresse
+  } catch (e) { /* rien */ }
+})();
+function rbeJeton() {
+  try { const g = JSON.parse(localStorage.getItem(RBE_CLE) || 'null'); const m = g && /^p\.\d+\.(\d+)\./.exec(g.jeton || ''); return m && Number(m[1]) > Date.now() ? g.jeton : ''; }
+  catch (e) { return ''; }
+}
+function BeneficiairesEffectifs({ siren }) {
+  const [etat, setEtat] = useState({ charge: false, erreur: null, d: null });
+  const [jeton, setJeton] = useState(rbeJeton());
+  useEffect(() => { setEtat({ charge: false, erreur: null, d: null }); }, [siren]);
+  const connecter = () => {
+    window.location.href = RBE_PLATEFORME + '?retour=' + encodeURIComponent(window.location.origin + window.location.pathname);
+  };
+  const lire = async () => {
+    setEtat({ charge: true, erreur: null, d: null });
+    try {
+      const r = await fetch(RBE_RELAIS + encodeURIComponent(siren), { headers: { 'X-Carnet-Jeton': jeton, 'X-Fidal-Outil': 'redpar' }, cache: 'no-store' });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { try { localStorage.removeItem(RBE_CLE); } catch (e) {} setJeton(''); throw new Error(d.erreur || 'connexion expirée, reconnectez-vous'); }
+      if (!r.ok) throw new Error(d.erreur || ('VITIS ' + r.status));
+      setEtat({ charge: false, erreur: null, d });
+    } catch (e) { setEtat({ charge: false, erreur: e.message || String(e), d: null }); }
+  };
+  const pc = (v) => (v == null ? '—' : Number(v).toLocaleString('fr-FR') + ' %');
+  const dt = (d) => (!d ? '—' : d.length === 7 ? d.slice(5, 7) + '/' + d.slice(0, 4) : d.split('-').reverse().join('/'));
+  const Tableau = ({ liste }) => (
+    <div className="overflow-x-auto"><table className="w-full text-xs mt-2">
+      <thead><tr className="text-left text-stone-500 border-b border-stone-200">
+        <th className="py-1 pr-2">Bénéficiaire</th><th className="py-1 pr-2">Mode de contrôle</th><th className="py-1 pr-2 text-right">Capital</th><th className="py-1 pr-2 text-right">Droits de vote</th>
+        <th className="py-1 pr-2">Nationalité</th><th className="py-1 pr-2">Pays de résidence</th><th className="py-1 pr-2">Représentant légal</th><th className="py-1">Déclaré le</th></tr></thead>
+      <tbody>{liste.map((x, i) => (
+        <tr key={i} className="border-b border-stone-100 align-top">
+          <td className="py-1 pr-2"><b>{[x.prenoms, x.nom].filter(Boolean).join(' ') || '—'}</b>{x.naissance && <div className="text-stone-500">né(e) en {x.naissance}</div>}</td>
+          <td className="py-1 pr-2">{x.modes.length ? x.modes.map((m, j) => <div key={j}>{m}</div>) : 'non précisé'}</td>
+          <td className="py-1 pr-2 text-right">{pc(x.capital_pct)}</td><td className="py-1 pr-2 text-right">{pc(x.votes_pct)}</td>
+          <td className="py-1 pr-2">{x.nationalite || '—'}</td><td className="py-1 pr-2">{x.pays_residence || '—'}</td>
+          <td className="py-1 pr-2">{x.representant_legal ? 'oui' : 'non'}</td>
+          <td className="py-1">{dt(x.declare_le)}{x.fin_le && <div className="text-stone-500">fin le {dt(x.fin_le)}</div>}</td>
+        </tr>))}</tbody></table></div>
+  );
+  const d = etat.d, actifs = d ? d.beneficiaires.filter((x) => x.actif) : [], anciens = d ? d.beneficiaires.filter((x) => !x.actif) : [];
+  return (
+    <div className="bg-white rounded-xl border border-stone-200 p-4 shadow-sm">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="text-sm font-semibold text-blue-950">Bénéficiaires effectifs</div>
+        {jeton
+          ? <button onClick={lire} disabled={etat.charge} className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-blue-950 text-amber-400 rounded-lg hover:bg-blue-900 disabled:opacity-50">{etat.charge && <Loader2 className="w-4 h-4 animate-spin" />}Lire au registre</button>
+          : <button onClick={connecter} className="px-3 py-1.5 text-sm border border-blue-950 text-blue-950 rounded-lg hover:bg-stone-100">Se connecter par PLATEFORME</button>}
+      </div>
+      <p className="text-xs text-stone-500 mt-1">Accès réservé à l’étude (vigilance, lutte contre le blanchiment) : ces données ne vont ni dans l’export Excel ni dans le PDF, et ne se transmettent pas.{!jeton && ' La lecture demande votre connexion personnelle (initiales et mot de passe de PLATEFORME) ; au retour, relancez la recherche de la société.'}</p>
+      {etat.erreur && <div className="text-xs text-red-700 mt-2">Bénéficiaires effectifs indisponibles : {etat.erreur}</div>}
+      {d && (<div className="mt-2 text-xs">
+        <div>{actifs.length} bénéficiaire(s) effectif(s) actif(s), registre interrogé le {new Date(d.interroge_le).toLocaleString('fr-FR')}.
+          {d.nombre_actifs_annonce != null && d.nombre_actifs_annonce !== actifs.length && <b> Le registre en annonce {d.nombre_actifs_annonce} : vérifier sur data.inpi.fr.</b>}</div>
+        {actifs.length ? <Tableau liste={actifs} /> : <div className="text-stone-500 mt-1">{d.fiches_lues ? 'Aucun bénéficiaire effectif actif dans la déclaration.' : 'Aucune déclaration de bénéficiaires effectifs au registre.'}</div>}
+        {anciens.length > 0 && <details className="mt-2"><summary className="cursor-pointer">Déclarations antérieures ({anciens.length})</summary><Tableau liste={anciens} /></details>}
+        <div className="text-stone-500 mt-2">{d.source}. Déclaration de la société, non contrôlée sur le fond : la confronter aux statuts et au registre des mouvements de titres.</div>
+      </div>)}
+    </div>
+  );
+}
+
 export default function App() {
   const [step, setStep] = useState(1);
   const [companyName, setCompanyName] = useState('');
@@ -4218,6 +4295,9 @@ export default function App() {
                 )}
               </div>
             </div>
+
+            {/* 09/12/2026 : bénéficiaires effectifs, connexion CARNET réservée à ce bloc */}
+            {selectedCompany?.siren && <BeneficiairesEffectifs siren={selectedCompany.siren} />}
 
             {parcellesLoading && (
               <div className="bg-white rounded-xl border border-stone-200 p-12 shadow-sm flex flex-col items-center gap-3">
