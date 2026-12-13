@@ -1879,7 +1879,10 @@ function BeneficiairesEffectifs({ siren }) {
 
 export default function App() {
   const [step, setStep] = useState(1);
-  const [companyName, setCompanyName] = useState('');
+  /* 13/12/2026 — FIDAL Test : nom d'exemple reçu du lanceur (?essai={"societe":"…"}) ; rien n'est lancé à la place de l'utilisateur */
+  const [companyName, setCompanyName] = useState(() => {
+    try { const v = JSON.parse(new URLSearchParams(window.location.search).get('essai') || 'null'); return (v && typeof v.societe === 'string') ? v.societe.slice(0, 200) : ''; } catch (e) { return ''; }
+  });
   const [isListening, setIsListening] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(true);
   const [pappersResults, setPappersResults] = useState([]);
