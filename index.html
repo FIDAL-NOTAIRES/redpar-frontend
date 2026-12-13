@@ -20,6 +20,31 @@
     <!-- Archive ZIP du Dossier complet (29/09/2026) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://connexion-omega.vercel.app/bandeau.js" defer></script>
+<script>
+/* 13/12/2026 (JFD) — FIDAL Test : ERREURS NOTÉES AU JOURNAL. Chaque erreur affichée par l'outil (et toute
+   erreur imprévue de la page) est signalée à FIDAL Test, qui l'inscrit dans son journal avec le testeur
+   connecté. Le message ne part que vers le lanceur (fidal-apps.vercel.app), et seulement si l'outil a été
+   ouvert par lui (cadre ou onglet à part) ; ouvert directement, l'outil ne signale rien. Le même message
+   n'est signalé qu'une fois par minute. */
+(function () {
+  var LANCEUR = "https://fidal-apps.vercel.app", vus = {};
+  window.signalerErreurTest = function (m) {
+    try {
+      m = String(m == null ? "" : m).replace(/\s+/g, " ").trim().slice(0, 300);
+      if (!m) return;
+      var t = Date.now(); if (vus[m] && vus[m] > t - 60000) return; vus[m] = t;
+      var cible = window.parent !== window ? window.parent : window.opener;
+      if (cible) cible.postMessage({ type: "fidaltest-erreur", message: m }, LANCEUR);
+    } catch (e) {}
+  };
+  window.addEventListener("error", function (e) { if (e && e.message) window.signalerErreurTest("Erreur de la page : " + e.message); });
+  window.addEventListener("unhandledrejection", function (e) {
+    var r = e && e.reason; window.signalerErreurTest("Erreur non traitée : " + ((r && r.message) || r || ""));
+  });
+  var alerteOrigine = window.alert;
+  window.alert = function (x) { window.signalerErreurTest("Alerte : " + x); return alerteOrigine.apply(window, arguments); };
+})();
+</script>
 </head>
   <body>
     <div id="root"></div>
