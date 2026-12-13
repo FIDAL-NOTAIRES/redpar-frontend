@@ -1901,6 +1901,11 @@ export default function App() {
   const [locauxLoading, setLocauxLoading] = useState(false);
   const [locauxError, setLocauxError] = useState(null);
   const [locauxTronque, setLocauxTronque] = useState(false);
+  // 13/12/2026 (JFD) — FIDAL Test : erreurs notées au journal. Chaque erreur affichée (recherche de la société,
+  // parcelles, locaux) est signalée à FIDAL Test par window.signalerErreurTest (défini dans index.html).
+  useEffect(() => {
+    [pappersError, parcellesError, locauxError].forEach((m) => { if (m && window.signalerErreurTest) window.signalerErreurTest(m); });
+  }, [pappersError, parcellesError, locauxError]);
   const [geoStatus, setGeoStatus] = useState(null);
   // Millésime annoncé par le backend, jamais codé en dur côté interface.
   const [millesime, setMillesime] = useState('2025');
